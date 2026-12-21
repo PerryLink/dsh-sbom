@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { SupplyChainEngine, apply, assertSafeOsvEndpoint } from '../src/index.ts'
+import { SupplyChainEngine, apply, assertSafeOsvEndpoint } from '../lib/index.js'
 
 const mkUrl = (scheme: string, host: string, p = '') => `${scheme}://${host}${p}`
 
