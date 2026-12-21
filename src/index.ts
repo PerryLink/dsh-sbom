@@ -1,0 +1,135 @@
+import type { OsvAdvisoryRecord, SupplyChainConfig } from './contracts.js'
+import { SupplyChainEngine } from './core.js'
+import { assertSafeOsvEndpoint, truncateSummaryJson } from './guards.js'
+
+export const name = 'dsh-sbom'
+export const inject = { optional: ['tools', 'approval'] as const }
+
+export const Config = {
+  readOnly: true,
+  workspaceRoot: process.cwd(),
+  allowOnlineOsvQuery: false,
+  maxSummaryBytes: 8192,
+} satisfies SupplyChainConfig
+
+export interface CordisContextLike {
+  provide?: (serviceName: string, value: unknown) => void
+  effect?: (fn: () => (() => void) | void) => void
+  on?: (event: string, listener: (...args: any[]) => any) => () => void
+  tools?: {
+    register?: (def: {
+      name: string
+      description: string
+      inputSchema: Record<string, unknown>
+      execute: (input: Record<string, unknown>) => Promise<unknown>
+    }) => () => void
+  }
+}
+
+export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConfig> = {}): SupplyChainEngine {
+  const config: SupplyChainConfig = {
+    readOnly: true,
+    workspaceRoot: rawConfig.workspaceRoot ?? process.cwd(),
+    allowOnlineOsvQuery: rawConfig.allowOnlineOsvQuery ?? false,
+    osvEndpoint: rawConfig.osvEndpoint,
+    deniedLicenses: rawConfig.deniedLicenses,
+    maxSummaryBytes: Math.min(rawConfig.maxSummaryBytes ?? 8192, 8192),
+  }
+
+  const engine = new SupplyChainEngine(config)
+  ctx.provide?.('perrylinkSupplyChainOps', engine)
+
+  const registerLifecycle = () => {
+    const disposers: Array<() => void> = []
+
+    const addTool = (
+      toolName: string,
+      description: string,
+      inputSchema: Record<string, unknown>,
+      execute: (input: Record<string, unknown>) => Promise<unknown>,
+    ) => {
+      if (!ctx.tools?.register) return
+      const dispose = ctx.tools.register({ name: toolName, description, inputSchema, execute })
+      if (typeof dispose === 'function') disposers.push(dispose)
+    }
+
+    addTool(
+      'sc_generate_sbom',
+      'Parse lockfile into CycloneDX 1.6 JSON SBOM (strictly read-only).',
+      { type: 'object', required: ['lockfilePath'], properties: { lockfilePath: { type: 'string' } } },
+      async (input) => {
+        const bom = engine.generateCycloneDxSbom(String(input.lockfilePath ?? ''))
+        return { ok: true, componentCount: bom.components.length, summary: truncateSummaryJson(bom, config.maxSummaryBytes) }
+      },
+    )
+
+    addTool(
+      'sc_scan_osv',
+      'Scan lockfile dependencies against offline or SSRF-guarded OSV advisories.',
+      {
+        type: 'object',
+        required: ['lockfilePath'],
+        properties: {
+          lockfilePath: { type: 'string' },
+          advisories: { type: 'array' },
+          osvEndpoint: { type: 'string' },
+        },
+      },
+      async (input) => {
+        const { dependencies } = engine.readAndParseLockfile(String(input.lockfilePath ?? ''))
+        const advisories = Array.isArray(input.advisories) ? (input.advisories as OsvAdvisoryRecord[]) : []
+        const endpoint = typeof input.osvEndpoint === 'string' ? input.osvEndpoint : undefined
+        const result = engine.scanOsv(dependencies, advisories, endpoint)
+        return { ok: true, summary: truncateSummaryJson(result, config.maxSummaryBytes) }
+      },
+    )
+
+    addTool(
+      'sc_check_licenses',
+      'Audit dependency licenses for Copyleft (GPL/AGPL/SSPL) and missing SPDX identifiers.',
+      {
+        type: 'object',
+        required: ['lockfilePath'],
+        properties: { lockfilePath: { type: 'string' }, deniedLicenses: { type: 'array', items: { type: 'string' } } },
+      },
+      async (input) => {
+        const { dependencies } = engine.readAndParseLockfile(String(input.lockfilePath ?? ''))
+        const extra = Array.isArray(input.deniedLicenses) ? input.deniedLicenses.map(String) : []
+        const result = engine.checkLicenses(dependencies, extra)
+        return { ok: true, summary: truncateSummaryJson(result, config.maxSummaryBytes) }
+      },
+    )
+
+    addTool(
+      'sc_verify_lockfile',
+      'Verify lockfile version pinning and cryptographic integrity hashes.',
+      { type: 'object', required: ['lockfilePath'], properties: { lockfilePath: { type: 'string' } } },
+      async (input) => {
+        const result = engine.verifyLockfile(String(input.lockfilePath ?? ''))
+        return { ok: true, summary: truncateSummaryJson(result, config.maxSummaryBytes) }
+      },
+    )
+
+    if (ctx.on) {
+      const disposeHook = ctx.on('tools/pre-execute', (event: { args?: { osvEndpoint?: string } }) => {
+        if (event?.args?.osvEndpoint) {
+          assertSafeOsvEndpoint(String(event.args.osvEndpoint))
+        }
+      })
+      if (typeof disposeHook === 'function') disposers.push(disposeHook)
+    }
+
+    return () => {
+      for (const dispose of disposers) dispose()
+    }
+  }
+
+  if (ctx.effect) ctx.effect(registerLifecycle)
+  else registerLifecycle()
+
+  return engine
+}
+
+export * from './contracts.js'
+export * from './guards.js'
+export * from './core.js'

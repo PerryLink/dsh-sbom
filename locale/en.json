@@ -1,0 +1,10 @@
+{
+  "name": "Software Supply Chain & SBOM Ops",
+  "description": "Generate CycloneDX 1.6 SBOMs from pnpm/npm/Cargo/Poetry/Go lockfiles, scan OSV advisories with SSRF protection, check Copyleft licenses, and verify lockfile integrity.",
+  "tools": {
+    "sc_generate_sbom": "Parse lockfiles (pnpm-lock.yaml, package-lock.json, Cargo.lock, poetry.lock, go.sum) into a CycloneDX 1.6 JSON SBOM.",
+    "sc_scan_osv": "Scan SBOM/lockfile components against offline or SSRF-guarded OSV vulnerability advisories.",
+    "sc_check_licenses": "Audit component SPDX licenses for Copyleft (GPL/AGPL/SSPL) and unknown license compliance risks.",
+    "sc_verify_lockfile": "Verify lockfile integrity, exact version pinning, and cryptographic hash completeness."
+  }
+}
