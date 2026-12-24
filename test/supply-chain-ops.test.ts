@@ -11,7 +11,7 @@ const SAMPLE_PACKAGE_LOCK = JSON.stringify({
   name: 'demo-plugin',
   lockfileVersion: 3,
   packages: {
-    '': { version: '0.1.0' },
+    '': { version: '0.1.1' },
     'node_modules/lodash': {
       version: '4.17.20',
       integrity: 'sha512-demoHashLodash==',
