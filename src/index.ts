@@ -2,8 +2,12 @@ import type { OsvAdvisoryRecord, SupplyChainConfig } from './contracts.js'
 import { SupplyChainEngine } from './core.js'
 import { assertSafeOsvEndpoint, truncateSummaryJson } from './guards.js'
 
+const renderValue = (_args: unknown, value: unknown): Array<{ type: 'text'; text: string }> => [
+  { type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value ?? null) },
+]
+
 export const name = 'dsh-sbom'
-export const inject = { optional: ['tools', 'approval'] as const }
+export const inject = ['tools'] as const
 
 export const Config = {
   readOnly: true,
@@ -20,13 +24,17 @@ export interface CordisContextLike {
     register?: (def: {
       name: string
       description: string
-      inputSchema: Record<string, unknown>
+      parameters: Record<string, unknown>
+      output: {
+        schema: Record<string, unknown>
+        render: (args: unknown, value: unknown) => Array<{ type: 'text'; text: string }>
+      }
       execute: (input: Record<string, unknown>) => Promise<unknown>
     }) => () => void
   }
 }
 
-export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConfig> = {}): SupplyChainEngine {
+export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConfig> = {}): void {
   const config: SupplyChainConfig = {
     readOnly: true,
     workspaceRoot: rawConfig.workspaceRoot ?? process.cwd(),
@@ -47,9 +55,18 @@ export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConf
       description: string,
       inputSchema: Record<string, unknown>,
       execute: (input: Record<string, unknown>) => Promise<unknown>,
-    ) => {
+   ) => {
       if (!ctx.tools?.register) return
-      const dispose = ctx.tools.register({ name: toolName, description, inputSchema, execute })
+      const dispose = ctx.tools.register({
+        name: toolName,
+        description,
+        parameters: inputSchema,
+        output: {
+          schema: { type: 'object', additionalProperties: true },
+          render: renderValue,
+        },
+        execute,
+      })
       if (typeof dispose === 'function') disposers.push(dispose)
     }
 
@@ -127,7 +144,6 @@ export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConf
   if (ctx.effect) ctx.effect(registerLifecycle)
   else registerLifecycle()
 
-  return engine
 }
 
 export * from './contracts.js'
