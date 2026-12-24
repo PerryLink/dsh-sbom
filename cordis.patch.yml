@@ -1,7 +1,7 @@
-plugins:
-  - id: perrylink-supply-chain-ops
-    name: dsh-sbom
-    config:
-      readOnly: true
-      allowOnlineOsvQuery: false
-      maxSummaryBytes: 8192
+- insert:
+    - id: perrylink-supply-chain-ops
+      name: dsh-sbom
+      config:
+        readOnly: true
+        allowOnlineOsvQuery: false
+        maxSummaryBytes: 8192
