@@ -10,7 +10,7 @@ DeepSeek Harness `>=0.4.0-alpha.1 <0.5.0-0` · Node `>=24.9.0 <25` · Multi-ecos
 
 ## Overview
 
-`dsh-sbom` (Cordis Row ID: `perrylink-supply-chain-ops`) is a read-only-first software supply-chain security and SBOM governance plugin for DeepSeek Harness. It natively parses `pnpm-lock.yaml`, `package-lock.json`, `Cargo.lock`, `poetry.lock`, and `go.sum`, emits CycloneDX 1.6 JSON SBOMs, runs offline-first SSRF-guarded OSV vulnerability matching, flags strong Copyleft licenses, and verifies lockfile integrity.
+`dsh-sbom` is a read-only-first software supply-chain security and SBOM governance plugin for DeepSeek Harness. It natively parses `pnpm-lock.yaml`, `package-lock.json`, `Cargo.lock`, `poetry.lock`, and `go.sum`, emits CycloneDX 1.6 JSON SBOMs, runs offline-first SSRF-guarded OSV vulnerability matching, flags strong Copyleft licenses, and verifies lockfile integrity.
 
 ## Quick Start
 
@@ -32,7 +32,9 @@ plugins:
       maxSummaryBytes: 8192
 ```
 
-3. Run `sc_generate_sbom`, `sc_verify_lockfile`, `sc_check_licenses`, and `sc_scan_osv` to audit dependencies prior to release.
+3. Try a read-only first prompt in chat (for example: *"Use `sc_generate_sbom` to parse `./pnpm-lock.yaml`, check Copyleft licenses, and verify lockfile integrity"*), then run `sc_scan_osv` as needed.
+
+> **Offline default**: `allowOnlineOsvQuery` defaults to `false` (strictly offline with zero network calls); online OSV queries only run when you explicitly set it to `true`.
 
 ## Core Capabilities
 

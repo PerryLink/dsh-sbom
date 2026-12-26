@@ -10,7 +10,7 @@ DeepSeek Harness `>=0.4.0-alpha.1 <0.5.0-0` · Node `>=24.9.0 <25` · 多生态 
 
 ## 简介
 
-`dsh-sbom`（Cordis Row ID：`perrylink-supply-chain-ops`）是面向软件供应链安全与 SBOM 合规治理的 DeepSeek Harness 只读优先插件。插件原生解析 `pnpm-lock.yaml`、`package-lock.json`、`Cargo.lock`、`poetry.lock` 与 `go.sum`，输出标准 CycloneDX 1.6 JSON SBOM，支持离线优先且受 SSRF 护栏保护的 OSV 漏洞扫描、强传染 Copyleft 许可证冲突检查及锁文件完整性门禁。
+`dsh-sbom`是面向软件供应链安全与 SBOM 合规治理的 DeepSeek Harness 只读优先插件。插件原生解析 `pnpm-lock.yaml`、`package-lock.json`、`Cargo.lock`、`poetry.lock` 与 `go.sum`，输出标准 CycloneDX 1.6 JSON SBOM，支持离线优先且受 SSRF 护栏保护的 OSV 漏洞扫描、强传染 Copyleft 许可证冲突检查及锁文件完整性门禁。
 
 ## 快速上手
 
@@ -32,7 +32,9 @@ plugins:
       maxSummaryBytes: 8192
 ```
 
-3. 依次调用 `sc_generate_sbom`、`sc_verify_lockfile`、`sc_check_licenses` 与 `sc_scan_osv`，完成仓库发布前的供应链安全体检。
+3. 在会话中发一条只读验活指令（例如：“用 `sc_generate_sbom` 解析当前目录的 `pnpm-lock.yaml`，并检查强传染许可证冲突和锁文件完整性”），再按需运行 `sc_scan_osv` 完成供应链体检。
+
+> **离线默认提示**：`allowOnlineOsvQuery` 默认为 `false`（纯离线运行，不发起外网请求）；仅在显式改为 `true` 后才通过 SSRF 护栏查询在线 OSV 漏洞库。
 
 ## 核心能力
 

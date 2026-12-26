@@ -1,6 +1,7 @@
 import type { OsvAdvisoryRecord, SupplyChainConfig } from './contracts.js'
 import { SupplyChainEngine } from './core.js'
 import { assertSafeOsvEndpoint, truncateSummaryJson } from './guards.js'
+import { toStructuredSetupHint } from './internal/setup-hint.js'
 
 const renderValue = (_args: unknown, value: unknown): Array<{ type: 'text'; text: string }> => [
   { type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value ?? null) },
@@ -112,7 +113,20 @@ export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConf
         const advisories = Array.isArray(input.advisories) ? (input.advisories as OsvAdvisoryRecord[]) : []
         const endpoint = typeof input.osvEndpoint === 'string' ? input.osvEndpoint : undefined
         const result = engine.scanOsv(dependencies, advisories, endpoint)
-        return { ok: true, summary: truncateSummaryJson(result, config.maxSummaryBytes) }
+        return {
+          ok: true,
+          summary: truncateSummaryJson(result, config.maxSummaryBytes),
+          ...(!config.allowOnlineOsvQuery && advisories.length === 0
+            ? {
+                setupHint: toStructuredSetupHint({
+                  code: 'E_SBOM_OFFLINE_NO_ADVISORIES',
+                  summary: '当前处于离线模式且未传入本地 advisories 列表，未执行在线 OSV 查询',
+                  nextAction: '请传入本地离线 advisories 数据，或在插件配置中将 allowOnlineOsvQuery 设为 true 并指定可信 osvEndpoint',
+                  yamlSnippet: 'plugins:\n  dsh-sbom:\n    allowOnlineOsvQuery: true',
+                }),
+              }
+            : {}),
+        }
       },
     )
 
