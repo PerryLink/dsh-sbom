@@ -5,7 +5,7 @@
 [English](README-en.md)
 
 <!-- automd:compat -->
-DeepSeek Harness `>=0.4.0-rc.1 <0.5.0-0` · Node `>=24.9.0 <25` · 多生态 CycloneDX 1.6 SBOM、OSV 扫描与许可证合规门禁插件
+DeepSeek Harness `>=0.4.0-rc.1 <0.5.0-0` · Node `>=24.9.0 <25 || >=26.13.1` · 多生态 CycloneDX 1.6 SBOM、OSV 扫描与许可证合规门禁插件
 <!-- automd:compat -->
 
 ## 简介
@@ -80,7 +80,7 @@ plugins:
 ## 兼容性
 
 - **DeepSeek Harness**：`>=0.4.0-rc.1 <0.5.0-0`
-- **Node.js**：`>=24.9.0 <25`
+- **Node.js**：`>=24.9.0 <25 || >=26.13.1`
 - **包管理器**：`pnpm@11.28.5`
 
 ## 扩展与进阶
