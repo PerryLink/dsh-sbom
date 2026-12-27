@@ -157,10 +157,12 @@ export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConf
     )
 
     if (ctx.on) {
-      const disposeHook = ctx.on('tools/pre-execute', (event: { args?: { osvEndpoint?: string } }) => {
-        if (event?.args?.osvEndpoint) {
-          assertSafeOsvEndpoint(String(event.args.osvEndpoint))
+      const disposeHook = ctx.on('tools/pre-execute', (event: { arguments?: { osvEndpoint?: string }; args?: { osvEndpoint?: string } }, next?: () => unknown) => {
+        const osvEndpoint = event?.arguments?.osvEndpoint ?? event?.args?.osvEndpoint
+        if (osvEndpoint) {
+          assertSafeOsvEndpoint(String(osvEndpoint))
         }
+        return typeof next === 'function' ? next() : undefined
       })
       if (typeof disposeHook === 'function') disposers.push(disposeHook)
     }

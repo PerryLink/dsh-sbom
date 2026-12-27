@@ -5,7 +5,7 @@
 [English](README-en.md)
 
 <!-- automd:compat -->
-DeepSeek Harness `>=0.4.0-alpha.1 <0.5.0-0` · Node `>=24.9.0 <25` · 多生态 CycloneDX 1.6 SBOM、OSV 扫描与许可证合规门禁插件
+DeepSeek Harness `>=0.4.0-rc.1 <0.5.0-0` · Node `>=24.9.0 <25` · 多生态 CycloneDX 1.6 SBOM、OSV 扫描与许可证合规门禁插件
 <!-- automd:compat -->
 
 ## 简介
@@ -35,6 +35,11 @@ plugins:
 3. 在会话中发一条只读验活指令（例如：“用 `sc_generate_sbom` 解析当前目录的 `pnpm-lock.yaml`，并检查强传染许可证冲突和锁文件完整性”），再按需运行 `sc_scan_osv` 完成供应链体检。
 
 > **离线默认提示**：`allowOnlineOsvQuery` 默认为 `false`（纯离线运行，不发起外网请求）；仅在显式改为 `true` 后才通过 SSRF 护栏查询在线 OSV 漏洞库。
+
+
+### 从 DSH Desktop 市场安装
+
+所有 PerryLink 插件均可在 DSH Desktop 内置市场中浏览：**市场 → 来源 → 添加来源 → 粘贴** `https://perrylink-dsh-catalog.perrylink.workers.dev/catalog-source.json` **→ 选中**。安装仍需通过市场的 npm 身份校验与你的确认。
 
 ## 核心能力
 
@@ -74,7 +79,7 @@ plugins:
 
 ## 兼容性
 
-- **DeepSeek Harness**：`>=0.4.0-alpha.1 <0.5.0-0`
+- **DeepSeek Harness**：`>=0.4.0-rc.1 <0.5.0-0`
 - **Node.js**：`>=24.9.0 <25`
 - **包管理器**：`pnpm@11.28.5`
 
