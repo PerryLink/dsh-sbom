@@ -7,6 +7,51 @@ const renderValue = (_args: unknown, value: unknown): Array<{ type: 'text'; text
   { type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value ?? null) },
 ]
 
+const SETUP_HINT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['code', 'summary', 'nextAction'],
+  properties: {
+    code: { type: 'string' },
+    summary: { type: 'string' },
+    nextAction: { type: 'string' },
+    yamlSnippet: { type: 'string' },
+    docUrl: { type: 'string' },
+  },
+}
+
+const SUMMARY_OUTPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['ok', 'summary'],
+  properties: {
+    ok: { type: 'boolean' },
+    summary: { type: 'string' },
+  },
+}
+
+const SBOM_OUTPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['ok', 'componentCount', 'summary'],
+  properties: {
+    ok: { type: 'boolean' },
+    componentCount: { type: 'number' },
+    summary: { type: 'string' },
+  },
+}
+
+const OSV_OUTPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['ok', 'summary'],
+  properties: {
+    ok: { type: 'boolean' },
+    summary: { type: 'string' },
+    setupHint: SETUP_HINT_SCHEMA,
+  },
+}
+
 export const name = 'dsh-sbom'
 export const inject = ['tools'] as const
 
@@ -33,6 +78,7 @@ export const Config = {
 }
 
 export interface CordisContextLike {
+  fiber?: { isDisposed?: boolean; signal?: AbortSignal }
   provide?: (serviceName: string, value: unknown) => void
   effect?: (fn: () => (() => void) | void) => void
   on?: (event: string, listener: (...args: any[]) => any) => () => void
@@ -41,6 +87,7 @@ export interface CordisContextLike {
       name: string
       description: string
       parameters: Record<string, unknown>
+      isConcurrencySafe?: () => boolean
       output: {
         schema: Record<string, unknown>
         render: (args: unknown, value: unknown) => Array<{ type: 'text'; text: string }>
@@ -51,6 +98,8 @@ export interface CordisContextLike {
 }
 
 export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConfig> = {}): void {
+  const fiber = ctx.fiber
+  if (fiber?.isDisposed || fiber?.signal?.aborted) return
   const config: SupplyChainConfig = {
     readOnly: true,
     workspaceRoot: rawConfig.workspaceRoot ?? process.cwd(),
@@ -70,15 +119,17 @@ export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConf
       toolName: string,
       description: string,
       inputSchema: Record<string, unknown>,
+      outputSchema: Record<string, unknown>,
       execute: (input: Record<string, unknown>) => Promise<unknown>,
-   ) => {
+    ) => {
       if (!ctx.tools?.register) return
       const dispose = ctx.tools.register({
         name: toolName,
         description,
         parameters: inputSchema,
+        isConcurrencySafe: () => true,
         output: {
-          schema: { type: 'object', additionalProperties: true },
+          schema: outputSchema,
           render: renderValue,
         },
         execute,
@@ -90,6 +141,7 @@ export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConf
       'sc_generate_sbom',
       'Parse lockfile into CycloneDX 1.6 JSON SBOM (strictly read-only).',
       { type: 'object', required: ['lockfilePath'], properties: { lockfilePath: { type: 'string' } } },
+      SBOM_OUTPUT_SCHEMA,
       async (input) => {
         const bom = engine.generateCycloneDxSbom(String(input.lockfilePath ?? ''))
         return { ok: true, componentCount: bom.components.length, summary: truncateSummaryJson(bom, config.maxSummaryBytes) }
@@ -108,6 +160,7 @@ export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConf
           osvEndpoint: { type: 'string' },
         },
       },
+      OSV_OUTPUT_SCHEMA,
       async (input) => {
         const { dependencies } = engine.readAndParseLockfile(String(input.lockfilePath ?? ''))
         const advisories = Array.isArray(input.advisories) ? (input.advisories as OsvAdvisoryRecord[]) : []
@@ -138,6 +191,7 @@ export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConf
         required: ['lockfilePath'],
         properties: { lockfilePath: { type: 'string' }, deniedLicenses: { type: 'array', items: { type: 'string' } } },
       },
+      SUMMARY_OUTPUT_SCHEMA,
       async (input) => {
         const { dependencies } = engine.readAndParseLockfile(String(input.lockfilePath ?? ''))
         const extra = Array.isArray(input.deniedLicenses) ? input.deniedLicenses.map(String) : []
@@ -150,6 +204,7 @@ export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConf
       'sc_verify_lockfile',
       'Verify lockfile version pinning and cryptographic integrity hashes.',
       { type: 'object', required: ['lockfilePath'], properties: { lockfilePath: { type: 'string' } } },
+      SUMMARY_OUTPUT_SCHEMA,
       async (input) => {
         const result = engine.verifyLockfile(String(input.lockfilePath ?? ''))
         return { ok: true, summary: truncateSummaryJson(result, config.maxSummaryBytes) }
@@ -158,6 +213,7 @@ export function apply(ctx: CordisContextLike, rawConfig: Partial<SupplyChainConf
 
     if (ctx.on) {
       const disposeHook = ctx.on('tools/pre-execute', (event: { arguments?: { osvEndpoint?: string }; args?: { osvEndpoint?: string } }, next?: () => unknown) => {
+        if (fiber?.isDisposed || fiber?.signal?.aborted) return typeof next === 'function' ? next() : undefined
         const osvEndpoint = event?.arguments?.osvEndpoint ?? event?.args?.osvEndpoint
         if (osvEndpoint) {
           assertSafeOsvEndpoint(String(osvEndpoint))
