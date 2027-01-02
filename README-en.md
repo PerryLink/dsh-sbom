@@ -1,108 +1,60 @@
+<div align="center">
+
 # dsh-sbom
 
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE) [![DSH plugin](https://img.shields.io/badge/dsh--plugin-✅-green)](https://github.com/topics/dsh-plugin)
+**Software supply-chain security plugin for DSH: multi-ecosystem CycloneDX 1.6 SBOM generation, SSRF-guarded OSV vulnerability scanning, Copyleft license auditing, and lockfile integrity verification**
 
-[中文](README.md)
+> Built for Digital Staff Hub (DSH) `0.3.x / 0.4.x` · Node `^24.22.3 || >=26.13.1` · Cordis ID `perrylink-supply-chain-ops`
 
-<!-- automd:compat -->
-DeepSeek Harness `>=0.4.0-rc.1 <0.5.0-0` · Node `>=24.9.0 <25 || >=26.13.1` · Multi-ecosystem CycloneDX 1.6 SBOM, OSV & license gate plugin
-<!-- automd:compat -->
+[简体中文](README.md) · **English** · [繁體中文](README-zh-TW.md) · [日本語](README-ja.md) · [한국어](README-ko.md) · [हिन्दी](README-hi.md) · [Español](README-es.md) · [Português](README-pt.md) · [Français](README-fr.md) · [Deutsch](README-de.md) · [Русский](README-ru.md)
 
-## Overview
+</div>
 
-`dsh-sbom` is a read-only-first software supply-chain security and SBOM governance plugin for DeepSeek Harness. It natively parses `pnpm-lock.yaml`, `package-lock.json`, `Cargo.lock`, `poetry.lock`, and `go.sum`, emits CycloneDX 1.6 JSON SBOMs, runs offline-first SSRF-guarded OSV vulnerability matching, flags strong Copyleft licenses, and verifies lockfile integrity.
+## Highlights
+
+- **Multi-Ecosystem CycloneDX 1.6 SBOM**: Parses `pnpm-lock.yaml`, `package-lock.json`, `Cargo.lock`, `poetry.lock`, and `go.sum` into standard CycloneDX 1.6 JSON with PURLs, integrity hashes, and source lockfile SHA-256.
+- **Offline-First & SSRF-Guarded OSV Scan**: Defaults to `allowOnlineOsvQuery: false` using offline advisory snapshots; when enabled, batch OSV queries run behind SSRF and HTTPS guards.
+- **Copyleft & Unknown License Policy Audit**: Audits component SPDX licenses to flag strong Copyleft (`GPL`, `AGPL`, `SSPL`, `EUPL`) and missing/unknown license risks.
+- **Lockfile Integrity & Read-Only Default**: Verifies exact version pinning and cryptographic digest completeness while keeping `readOnly: true` without mutating lockfiles.
 
 ## Quick Start
 
-1. Install the plugin:
+Install the plugin into your DSH profile:
 
 ```bash
-dsh plugin --profile <profile> add dsh-sbom
+dsh plugin --profile <name> add dsh-sbom
 ```
 
-2. Mount `cordis.patch.yml` in your profile (defaults to offline read-only):
+Start immediately in offline read-only mode with `sc_generate_sbom`, `sc_scan_osv`, `sc_check_licenses`, and `sc_verify_lockfile`.
 
-```yaml
-plugins:
-  - id: perrylink-supply-chain-ops
-    name: dsh-sbom
-    config:
-      readOnly: true
-      allowOnlineOsvQuery: false
-      maxSummaryBytes: 8192
-```
-
-3. Try a read-only first prompt in chat (for example: *"Use `sc_generate_sbom` to parse `./pnpm-lock.yaml`, check Copyleft licenses, and verify lockfile integrity"*), then run `sc_scan_osv` as needed.
-
-> **Offline default**: `allowOnlineOsvQuery` defaults to `false` (strictly offline with zero network calls); online OSV queries only run when you explicitly set it to `true`.
-
-## Core Capabilities
-
-- **Multi-ecosystem CycloneDX 1.6 SBOM (`sc_generate_sbom`)**: Parses pnpm, npm, Cargo, Poetry, and Go lockfiles into CycloneDX 1.6 JSON complete with PURLs, component hashes, and source lockfile SHA-256.
-- **Offline-first SSRF-guarded OSV scan (`sc_scan_osv`)**: Matches against offline vulnerability snapshots by default; when `allowOnlineOsvQuery: true`, enforces HTTPS and blocks private IPs, `169.254.169.254`, and `[::ffff:127.0.0.1]`.
-- **License policy checks (`sc_check_licenses`)**: Flags strong Copyleft (`GPL`, `AGPL`, `SSPL`, `EUPL`) and missing/unknown SPDX identifiers.
-- **Lockfile integrity gate (`sc_verify_lockfile`)**: Verifies exact version pinning and cryptographic integrity hashes before release.
-
-## How It Works
-
-1. Reads workspace lockfiles through `realpath` traversal validation and emits a standard CycloneDX 1.6 SBOM.
-2. Evaluates license policies, lockfile hash integrity, and offline or SSRF-guarded OSV vulnerability matches.
-3. Returns structured findings bounded by `maxSummaryBytes`.
-
-## Commands, Tools & UI
-
-This plugin registers 4 read-only tools and provides no standalone web UI or CLI subcommands:
+## Built-in Tools
 
 | Tool | Access | Purpose |
-| :--- | :--- | :--- |
-| `sc_generate_sbom` | Read-only | Parse multi-ecosystem lockfiles into CycloneDX 1.6 JSON SBOM |
-| `sc_scan_osv` | Read-only / Guarded net | Match components against offline snapshots or SSRF-guarded OSV endpoints |
-| `sc_check_licenses` | Read-only | Detect Copyleft (`GPL`/`AGPL`/`SSPL`/`EUPL`) and unknown licenses |
-| `sc_verify_lockfile` | Read-only | Verify exact version pinning and integrity hashes in lockfiles |
+| --- | --- | --- |
+| `sc_generate_sbom` | Read-only | Parse `pnpm-lock.yaml`, `package-lock.json`, `Cargo.lock`, `poetry.lock`, and `go.sum` into a CycloneDX 1.6 JSON SBOM. |
+| `sc_scan_osv` | Read-only / guarded egress | Scan components against offline advisory snapshots or SSRF-guarded OSV endpoints when enabled. |
+| `sc_check_licenses` | Read-only | Audit SPDX licenses for strong Copyleft (`GPL`/`AGPL`/`SSPL`/`EUPL`) and unknown licenses. |
+| `sc_verify_lockfile` | Read-only | Verify exact version pinning, cryptographic integrity hashes, and supply-chain guardrails. |
 
 ## Configuration
 
-Key options: `readOnly` (default `true`), `allowOnlineOsvQuery` (default `false`), and `maxSummaryBytes` (default `8192`).
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `readOnly` | `boolean` | `true` | Keep audit mode strictly read-only without modifying lockfiles or dependency trees. |
+| `allowOnlineOsvQuery` | `boolean` | `false` | Use offline advisory snapshots by default; set `true` to allow SSRF-guarded OSV batch queries. |
+| `maxSummaryBytes` | `number` | `8192` | Maximum byte budget for tool summaries returned to the model (G8). |
 
-See [Configuration & Tool Reference](docs/configuration.md) for full details.
+See [docs/configuration.md](docs/configuration.md) for full details.
 
-## Security Boundaries, Permissions & Known Limitations
+## Ecosystem & Security Boundary
 
-- **Declared permissions**: `fs:workspace-readonly`, `net:osv-guarded`.
-- **G5 offline default & SSRF guard**: Zero network access while `allowOnlineOsvQuery: false`; online mode enforces HTTPS and blocks private CIDRs, cloud metadata IPs, and IPv4-mapped IPv6 at both handler and `tools/pre-execute`.
-- **G6/G7 zero secrets & path safety**: Never reads or echoes credentials; all reads enforce `realpath` traversal protection.
-
-## Compatibility
-
-- **DeepSeek Harness**: `>=0.4.0-rc.1 <0.5.0-0`
-- **Node.js**: `>=24.9.0 <25 || >=26.13.1`
-- **Package manager**: `pnpm@11.28.5`
-
-## Extensions & Advanced Usage
-
-- **Intranet mirror gate**: Pair `dsh-sbom` with `dsh-policylens` (`dsh-mirror-index`) to gate lockfiles and licenses before publishing an offline Format 1 index.
-- **Unified release review**: Combine with `dsh-iac` to review both infrastructure plans and software dependencies in the same PR.
-
-## FAQ
-
-**Can `sc_scan_osv` run in an air-gapped environment?**
-Yes. Keep the default `allowOnlineOsvQuery: false` to match against local vulnerability snapshots with zero outbound requests.
-
-**Why does `sc_check_licenses` flag dependencies without an SPDX identifier?**
-Unlicensed or non-SPDX packages carry ambiguous redistribution rights in enterprise audits and are surfaced alongside strong Copyleft licenses for manual review.
-
-## Ecosystem & Interoperability
-
-`dsh-sbom` is part of the [PerryLink](https://github.com/PerryLink) DeepSeek Harness plugin family alongside `dsh-policylens`, `dsh-iac`, and `dsh-ops-pilot`.
+- **Offline-First Zero Egress**: Never transmits dependency lists over the network by default; optional OSV queries enforce SSRF blocking and HTTPS validation.
+- **Bounded Read-Only Audits**: Summaries stay within `maxSummaryBytes` and pair cleanly with `dsh-iac` and `dsh-forge-git` in pre-release review workflows.
 
 ## Development & License
-
-Run the full local verification suite (typecheck, tests, and G1–G8 static gate):
 
 ```bash
 pnpm run check
 ```
 
-Licensed under [Apache-2.0](LICENSE).
-
-<!-- automd:footer -->
+Runs typecheck, build, unit tests, `G1–G8` gates, and 11-language README sync checks. See [docs/MARKET-en.md](docs/MARKET-en.md) and [LICENSE](LICENSE).

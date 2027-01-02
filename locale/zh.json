@@ -1,6 +1,11 @@
 {
   "name": "软件供应链与 SBOM 安全治理",
   "description": "解析 pnpm/npm/Cargo/Poetry/Go 锁文件生成标准 CycloneDX 1.6 SBOM，执行带 SSRF 防护的 OSV 漏洞扫描、Copyleft 许可证合规检查与锁文件完整性校验。",
+  "meta": {
+    "title": "软件供应链与 SBOM 安全治理",
+    "description": "解析 pnpm/npm/Cargo/Poetry/Go 锁文件生成标准 CycloneDX 1.6 SBOM，执行带 SSRF 防护的 OSV 漏洞扫描、Copyleft 许可证合规检查与锁文件完整性校验。",
+    "detail": "docs/MARKET-zh.md"
+  },
   "tools": {
     "sc_generate_sbom": "解析 pnpm-lock.yaml / package-lock.json / Cargo.lock / poetry.lock / go.sum 生成 CycloneDX 1.6 JSON SBOM。",
     "sc_scan_osv": "基于离线漏洞库或带 SSRF 防护的 OSV 接口扫描依赖组件已知漏洞。",
